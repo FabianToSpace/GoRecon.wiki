@@ -1,0 +1,1026 @@
+
+<!DOCTYPE html>
+<html>
+	<head>
+		<meta http-equiv="Content-Type" content="text/html; charset=utf-8">
+		<title>config: Go Coverage Report</title>
+		<style>
+			body {
+				background: black;
+				color: rgb(80, 80, 80);
+			}
+			body, pre, #legend span {
+				font-family: Menlo, monospace;
+				font-weight: bold;
+			}
+			#topbar {
+				background: black;
+				position: fixed;
+				top: 0; left: 0; right: 0;
+				height: 42px;
+				border-bottom: 1px solid rgb(80, 80, 80);
+			}
+			#content {
+				margin-top: 50px;
+			}
+			#nav, #legend {
+				float: left;
+				margin-left: 10px;
+			}
+			#legend {
+				margin-top: 12px;
+			}
+			#nav {
+				margin-top: 10px;
+			}
+			#legend span {
+				margin: 0 5px;
+			}
+			.cov0 { color: rgb(192, 0, 0) }
+.cov1 { color: rgb(128, 128, 128) }
+.cov2 { color: rgb(116, 140, 131) }
+.cov3 { color: rgb(104, 152, 134) }
+.cov4 { color: rgb(92, 164, 137) }
+.cov5 { color: rgb(80, 176, 140) }
+.cov6 { color: rgb(68, 188, 143) }
+.cov7 { color: rgb(56, 200, 146) }
+.cov8 { color: rgb(44, 212, 149) }
+.cov9 { color: rgb(32, 224, 152) }
+.cov10 { color: rgb(20, 236, 155) }
+
+		</style>
+	</head>
+	<body>
+		<div id="topbar">
+			<div id="nav">
+				<select id="files">
+				
+				<option value="file0">gorecon/config/config.go (91.7%)</option>
+				
+				<option value="file1">gorecon/logger/logger.go (13.6%)</option>
+				
+				<option value="file2">gorecon/main.go (4.0%)</option>
+				
+				<option value="file3">gorecon/plugins/p_nmap_tcpall.go (100.0%)</option>
+				
+				<option value="file4">gorecon/plugins/p_nmap_tcptop.go (100.0%)</option>
+				
+				<option value="file5">gorecon/plugins/p_nmap_udptop.go (100.0%)</option>
+				
+				<option value="file6">gorecon/plugins/s_dirbuster.go (100.0%)</option>
+				
+				<option value="file7">gorecon/plugins/s_enum4linux.go (100.0%)</option>
+				
+				<option value="file8">gorecon/plugins/s_nikto.go (100.0%)</option>
+				
+				<option value="file9">gorecon/plugins/s_nmap_ftp.go (100.0%)</option>
+				
+				<option value="file10">gorecon/plugins/s_nmap_smb.go (100.0%)</option>
+				
+				<option value="file11">gorecon/plugins/s_whatweb.go (100.0%)</option>
+				
+				<option value="file12">gorecon/plugins/t_plugins.go (0.0%)</option>
+				
+				<option value="file13">gorecon/plugins/t_portscan.go (0.0%)</option>
+				
+				<option value="file14">gorecon/plugins/t_service.go (94.7%)</option>
+				
+				<option value="file15">gorecon/plugins/t_servicescan.go (0.0%)</option>
+				
+				</select>
+			</div>
+			<div id="legend">
+				<span>not tracked</span>
+			
+				<span class="cov0">not covered</span>
+				<span class="cov8">covered</span>
+			
+			</div>
+		</div>
+		<div id="content">
+		
+		<pre class="file" id="file0" style="display: none">package config
+
+import (
+        "context"
+        "os"
+
+        envconfig "github.com/sethvargo/go-envconfig"
+        "gopkg.in/yaml.v2"
+)
+
+type Config struct {
+        PortRange    string `env:"PORT_RANGE"`
+        OutputFormat string `env:"OUTPUT_FORMAT"`
+        OutputFile   string `env:"OUTPUT_FILE"`
+        Debug        bool   `env:"DEBUG"`
+        Threads      int    `env:"THREADS"`
+}
+
+var (
+        AllowedCommands = []string{
+                "nmap", "dirb", "feroxbuster", "whatweb", "nikto", "enum4linux",
+        }
+)
+
+func GetConfig() (Config, error) <span class="cov8" title="1">{
+        var c Config
+
+        f, err := os.Open("config.yaml")
+        if err != nil </span><span class="cov8" title="1">{
+                return c, err
+        }</span>
+        <span class="cov8" title="1">defer f.Close()
+
+        decoder := yaml.NewDecoder(f)
+        if err := decoder.Decode(&amp;c); err != nil </span><span class="cov8" title="1">{
+                return c, err
+        }</span>
+
+        <span class="cov8" title="1">ctx := context.Background()
+        if err := envconfig.ProcessWith(ctx, &amp;envconfig.Config{
+                Target:           &amp;c,
+                DefaultOverwrite: true,
+        }); err != nil </span><span class="cov0" title="0">{
+                return c, err
+        }</span>
+
+        <span class="cov8" title="1">return c, nil</span>
+}
+</pre>
+		
+		<pre class="file" id="file1" style="display: none">package logger
+
+import (
+        "fmt"
+        "gorecon/config"
+        "strings"
+        "sync"
+        "time"
+
+        "github.com/mitchellh/colorstring"
+)
+
+var lock sync.Mutex
+
+type ILogger struct {
+        Debug  func(module, target, message string)
+        Info   func(module, target, message string)
+        Warn   func(module, target, message string)
+        Error  func(module, target, message string)
+        Done   func(module, target, message string)
+        Start  func(module, target, message string)
+        Ticker func(target string)
+        Config config.Config
+}
+
+func EnsureLength(name string, length int) string <span class="cov8" title="1">{
+        for len(name) &lt; length </span><span class="cov8" title="1">{
+                name = name + " "
+        }</span>
+        <span class="cov8" title="1">return name</span>
+}
+
+var (
+        colors = colorstring.Colorize{
+                Colors: map[string]string{
+                        "black":   "1;30",
+                        "red":     "1;31",
+                        "green":   "1;32",
+                        "yellow":  "1;33",
+                        "blue":    "1;34",
+                        "magenta": "1;35",
+                        "cyan":    "1;36",
+                        "white":   "1;37",
+                        "reset":   "0",
+                },
+                Reset: true,
+        }
+
+        RunningTasks = 0
+        ActiveTasks  = make(map[string]bool)
+)
+
+func Printer(symbol, logtype, module, target, message string, color string, condition bool) <span class="cov0" title="0">{
+        lock.Lock()
+        defer lock.Unlock()
+        module = EnsureLength(module, 35)
+        logtype = EnsureLength(logtype, 5)
+        target = EnsureLength(target, 22)
+
+        if condition </span><span class="cov0" title="0">{
+                fmt.Printf(colors.Color("["+color+"][%s] %s | [magenta]%s | [green]%s[reset]\t%s\n"), symbol, logtype, target, module, message)
+        }</span>
+}
+
+func Logger(cfg *config.Config) ILogger <span class="cov0" title="0">{
+        return ILogger{
+                Config: *cfg,
+                Debug: func(module, target, message string) </span><span class="cov0" title="0">{
+                        Printer("", "DEBUG", module, target, message, "cyan", cfg.Debug)
+                }</span>,
+                Info: func(module, target, message string) <span class="cov0" title="0">{
+                        Printer("*", "INFO", module, target, message, "cyan", true)
+                }</span>,
+                Warn: func(module, target, message string) <span class="cov0" title="0">{
+                        Printer("!", "WARN", module, target, message, "yellow", true)
+                }</span>,
+                Error: func(module, target, message string) <span class="cov0" title="0">{
+                        Printer("X", "ERROR", module, target, message, "red", true)
+                }</span>,
+                Done: func(module, target, message string) <span class="cov0" title="0">{
+                        Printer("+", "DONE", module, target, message, "green", true)
+                }</span>,
+                Start: func(module, target, message string) <span class="cov0" title="0">{
+                        Printer("&gt;", "START", module, target, message, "green", true)
+                }</span>,
+                Ticker: func(target string) <span class="cov0" title="0">{
+                        running := make([]string, 0)
+                        for k := range ActiveTasks </span><span class="cov0" title="0">{
+                                running = append(running, k)
+                        }</span>
+
+                        <span class="cov0" title="0">now := time.Now().Format("15:04:05")
+                        fmt.Printf(
+                                colors.Color("[green][*] %s | [magenta]%s | [reset]Still running [yellow]%d[reset] Tasks\n[yellow]%s[reset]\n"),
+                                now, target, RunningTasks, strings.Join(running, ", "))</span>
+                },
+        }
+}
+</pre>
+		
+		<pre class="file" id="file2" style="display: none">package main
+
+import (
+        "fmt"
+        "gorecon/config"
+        "gorecon/logger"
+        "gorecon/plugins"
+        "os"
+        "strconv"
+        "sync"
+        "time"
+)
+
+var (
+        Config       = config.Config{}
+        Logger       = logger.ILogger{}
+        Target       = ""
+        Threads      = 0
+        PortScanners = []plugins.PortScan{
+                plugins.NmapTcpTop(),
+                plugins.NmapUdpTop(),
+                plugins.NmapTcpAll(),
+        }
+        ServiceScanners = []plugins.ServiceScan{
+                plugins.Dirbuster(),
+                plugins.Whatweb(),
+                plugins.Nikto(),
+                plugins.NmapFtp(),
+                plugins.Enum4Linux(),
+                plugins.NmapSmb(),
+        }
+        Services = make([]plugins.Service, 0)
+)
+
+func main() <span class="cov0" title="0">{
+        Target = os.Args[1]
+
+        Config, err := config.GetConfig()
+        if err != nil </span><span class="cov0" title="0">{
+                panic(err)</span>
+        }
+
+        <span class="cov0" title="0">Logger = logger.Logger(&amp;Config)
+
+        Threads = Config.Threads
+
+        if err := CreatePaths(); err != nil </span><span class="cov0" title="0">{
+                panic(err)</span>
+        }
+
+        <span class="cov0" title="0">StartPortScanner()
+
+        uniqueServices := make(map[string]plugins.Service)
+        for _, service := range Services </span><span class="cov0" title="0">{
+                key := fmt.Sprintf("%s-%s-%d", service.Target, service.Protocol, service.Port)
+                if _, ok := uniqueServices[key]; !ok </span><span class="cov0" title="0">{
+                        uniqueServices[key] = service
+                }</span>
+        }
+        <span class="cov0" title="0">Services = make([]plugins.Service, 0)
+        for _, service := range uniqueServices </span><span class="cov0" title="0">{
+                Services = append(Services, service)
+        }</span>
+
+        <span class="cov0" title="0">WriteServicesReport()
+
+        StartServiceScanner()</span>
+}
+
+func CreatePaths() error <span class="cov8" title="1">{
+        curDir, _ := os.Getwd()
+        if err := os.MkdirAll(curDir+"/results/"+Target+"/scans", os.ModePerm); err != nil </span><span class="cov8" title="1">{
+                return err
+        }</span>
+
+        <span class="cov8" title="1">return nil</span>
+}
+
+func StartPortScanner() <span class="cov0" title="0">{
+        threads := min(Threads, len(PortScanners))
+        logger.RunningTasks = len(PortScanners)
+
+        sem := make(chan struct{}, threads)
+
+        ticker := make(chan struct{})
+        go StartTicker(ticker)
+
+        for _, scanner := range PortScanners </span><span class="cov0" title="0">{
+                sem &lt;- struct{}{}
+                go func() </span><span class="cov0" title="0">{
+                        result := PortScannerRunner(scanner)
+                        Services = append(Services, result...)
+                        &lt;-sem
+                }</span>()
+        }
+
+        <span class="cov0" title="0">for i := 0; i &lt; threads; i++ </span><span class="cov0" title="0">{
+                sem &lt;- struct{}{}
+        }</span>
+
+        <span class="cov0" title="0">close(sem)
+        ticker &lt;- struct{}{}
+        close(ticker)</span>
+}
+
+func StartServiceScanner() <span class="cov0" title="0">{
+        threads := min(Threads, len(ServiceScanners)*len(Services))
+        logger.RunningTasks = len(ServiceScanners) * len(Services)
+
+        sem := make(chan struct{}, threads)
+
+        ticker := make(chan struct{})
+        go StartTicker(ticker)
+
+        var wg sync.WaitGroup
+
+        for _, scanner := range ServiceScanners </span><span class="cov0" title="0">{
+                for _, service := range Services </span><span class="cov0" title="0">{
+                        wg.Add(1)
+                        sem &lt;- struct{}{}
+                        go func() </span><span class="cov0" title="0">{
+                                go ServiceScannerRunner(scanner, service, &amp;wg)
+                                &lt;-sem
+                        }</span>()
+                }
+        }
+        <span class="cov0" title="0">wg.Wait()
+        for i := 0; i &lt; threads; i++ </span><span class="cov0" title="0">{
+                sem &lt;- struct{}{}
+        }</span>
+
+        <span class="cov0" title="0">close(sem)
+        ticker &lt;- struct{}{}
+        close(ticker)</span>
+}
+
+func PortScannerRunner(scanner plugins.PortScan) []plugins.Service <span class="cov0" title="0">{
+        done := make(chan []plugins.Service)
+        go func() </span><span class="cov0" title="0">{
+                Logger.Start(scanner.Name, Target, "Starting "+scanner.Name)
+
+                var mutex = &amp;sync.Mutex{}
+                mutex.Lock()
+                logger.ActiveTasks[scanner.Name] = true
+                mutex.Unlock()
+
+                result := scanner.Run(Target)
+                done &lt;- result
+        }</span>()
+        <span class="cov0" title="0">services := &lt;-done
+        Logger.Done(scanner.Name, Target, "Done, found "+strconv.Itoa(len(services))+" services")
+
+        logger.RunningTasks -= 1
+        delete(logger.ActiveTasks, scanner.Name)
+
+        return services</span>
+}
+
+func ServiceScannerRunner(scanner plugins.ServiceScan, service plugins.Service, wg *sync.WaitGroup) bool <span class="cov0" title="0">{
+        defer wg.Done()
+        taskname := fmt.Sprintf("%s-%s-%s-%d", scanner.Name, service.Name, service.Protocol, service.Port)
+        done := make(chan bool)
+        go func() </span><span class="cov0" title="0">{
+                Logger.Start(taskname, Target, "Starting "+scanner.Name)
+
+                var mutex = &amp;sync.Mutex{}
+                mutex.Lock()
+                logger.ActiveTasks[taskname] = true
+                mutex.Unlock()
+
+                result := scanner.Run(service)
+                done &lt;- result
+        }</span>()
+
+        <span class="cov0" title="0">res := &lt;-done
+        logger.RunningTasks -= 1
+        delete(logger.ActiveTasks, taskname)
+        return res</span>
+}
+
+func StartTicker(quit chan struct{}) <span class="cov0" title="0">{
+        ticker := time.NewTicker(10 * time.Second)
+
+        go func() </span><span class="cov0" title="0">{
+                for </span><span class="cov0" title="0">{
+                        select </span>{
+                        case &lt;-ticker.C:<span class="cov0" title="0">
+                                Logger.Ticker(Target)</span>
+                        case &lt;-quit:<span class="cov0" title="0">
+                                ticker.Stop()
+                                return</span>
+                        }
+                }
+        }()
+}
+
+func WriteServicesReport() <span class="cov0" title="0">{
+        filePath := "results/" + Target + "/services.txt"
+        if outfile, err := os.Create(filePath); err != nil </span><span class="cov0" title="0">{
+                panic(err)</span>
+        } else<span class="cov0" title="0"> {
+                defer outfile.Close()
+
+                for _, service := range Services </span><span class="cov0" title="0">{
+                        serviceString := fmt.Sprintf(
+                                "Servicename:\t %s\nPort:\t\t\t %d\nProtocol:\t\t %s\nVersion:\t\t %s\nScheme:\t\t\t %s\nSecure:\t\t\t %t\n\n",
+                                service.Name, service.Port, service.Protocol, service.Version, service.Scheme, service.Secure)
+                        outfile.WriteString(serviceString)
+                }</span>
+        }
+}
+</pre>
+		
+		<pre class="file" id="file3" style="display: none">package plugins
+
+func NmapTcpAll() PortScan <span class="cov8" title="1">{
+        moduleName := "nmap-tcp-all"
+        return PortScan{
+                Name:         moduleName,
+                Description:  "Nmap TCP all scan",
+                Type:         "tcp",
+                Tags:         []string{"default", "default-portscan"},
+                Command:      "nmap",
+                Arguments:    []string{"-sC", "-sV", "-p{{.PortRange}}", "-vvvv", "-oN", "{{.OutputFile}}"},
+                OutputFormat: "results/{{.Target}}/scans/" + moduleName + ".txt",
+        }
+}</span>
+</pre>
+		
+		<pre class="file" id="file4" style="display: none">package plugins
+
+func NmapTcpTop() PortScan <span class="cov8" title="1">{
+        moduleName := "nmap-tcp-top"
+        return PortScan{
+                Name:         moduleName,
+                Description:  "Nmap TCP top scan",
+                Type:         "tcp",
+                Tags:         []string{"default", "default-portscan"},
+                Command:      "nmap",
+                Arguments:    []string{"-sC", "-sV", "-vvvv", "-oN", "{{.OutputFile}}"},
+                OutputFormat: "results/{{.Target}}/scans/" + moduleName + ".txt",
+        }
+}</span>
+</pre>
+		
+		<pre class="file" id="file5" style="display: none">package plugins
+
+func NmapUdpTop() PortScan <span class="cov8" title="1">{
+        moduleName := "nmap-udp-top"
+        return PortScan{
+                Name:         moduleName,
+                Description:  "Nmap UDP top scan",
+                Type:         "udp",
+                Tags:         []string{"default", "default-portscan"},
+                Command:      "nmap",
+                Arguments:    []string{"-sU", "-A", "--top-ports", "100", "-oN", "{{.OutputFile}}"},
+                TargetAppend: true,
+                OutputFormat: "results/{{.Target}}/scans/" + moduleName + ".txt",
+        }
+}</span>
+</pre>
+		
+		<pre class="file" id="file6" style="display: none">package plugins
+
+func Dirbuster() ServiceScan <span class="cov8" title="1">{
+        moduleName := "dirbuster"
+        return ServiceScan{
+                Name:          moduleName,
+                Description:   "Directory Buster",
+                Tags:          []string{"default", "http"},
+                Command:       "feroxbuster",
+                Arguments:     []string{"-u", "{{.TargetPos}}", "-v", "-k", "-q", "-r", "-e", "-o", "{{.OutputFile}}"},
+                TargetFormat:  "{{.Scheme}}://{{.Target}}:{{.Port}}",
+                TargetInplace: true,
+                MatchPattern:  "^http",
+                OutputFormat:  "results/{{.Target}}/scans/{{.Port}}-{{.Protocol}}/" + moduleName + ".txt",
+        }
+}</span>
+</pre>
+		
+		<pre class="file" id="file7" style="display: none">//nmap -sV -p21 -script="banner,(ftp* or ssl*) and not (brute or backdoor or libopie)" 21 10.10.127.244
+
+package plugins
+
+func Enum4Linux() ServiceScan <span class="cov8" title="1">{
+        moduleName := "enum4linux"
+        return ServiceScan{
+                Name:             moduleName,
+                Description:      "Enum4Linux Samba Enumeration",
+                Tags:             []string{"default", "smb"},
+                Command:          "enum4linux",
+                Arguments:        []string{"-a"},
+                ArgumentsInPlace: true,
+                TargetAppend:     true,
+                MatchPattern:     "^(netbios-ssn|microsoft-ds|ldap|smb)",
+                OutputFormat:     "results/{{.Target}}/scans/{{.Port}}-{{.Protocol}}/" + moduleName + ".txt",
+                TargetFormat:     "{{.Target}}",
+                OutFile:          true,
+        }
+}</span>
+</pre>
+		
+		<pre class="file" id="file8" style="display: none">package plugins
+
+func Nikto() ServiceScan <span class="cov8" title="1">{
+        moduleName := "nikto"
+        return ServiceScan{
+                Name:          moduleName,
+                Description:   "Nikto Web Server Scanner",
+                Tags:          []string{"default", "http"},
+                Command:       "nikto",
+                Arguments:     []string{"-host", "{{.TargetPos}}", "-ask=no", "-Tuning=x4567890ac", "-nointeractive", "-r", "-e", "-o", "{{.OutputFile}}"},
+                TargetFormat:  "{{.Scheme}}://{{.Target}}:{{.Port}}",
+                TargetInplace: true,
+                MatchPattern:  "^http",
+                OutputFormat:  "results/{{.Target}}/scans/{{.Port}}-{{.Protocol}}/" + moduleName + ".txt",
+                OutFile:       true,
+        }
+}</span>
+</pre>
+		
+		<pre class="file" id="file9" style="display: none">//nmap -sV -p21 -script="banner,(ftp* or ssl*) and not (brute or backdoor or libopie)" 21 10.10.127.244
+
+package plugins
+
+func NmapFtp() ServiceScan <span class="cov8" title="1">{
+        moduleName := "nmap-ftp"
+        return ServiceScan{
+                Name:             moduleName,
+                Description:      "Nmap FTP Scripts",
+                Tags:             []string{"default", "ftp"},
+                Command:          "nmap",
+                Arguments:        []string{"-sV", "-p{{.Port}}", "-oN", "{{.OutputFile}}", "--script", "banner,(ftp* or ssl*) and safe"},
+                ArgumentsInPlace: true,
+                TargetAppend:     true,
+                MatchPattern:     "^ftp",
+                OutputFormat:     "results/{{.Target}}/scans/{{.Port}}-{{.Protocol}}/" + moduleName + ".txt",
+                TargetFormat:     "{{.Target}}",
+        }
+}</span>
+</pre>
+		
+		<pre class="file" id="file10" style="display: none">//nmap -sV -p21 -script="banner,(ftp* or ssl*) and not (brute or backdoor or libopie)" 21 10.10.127.244
+
+package plugins
+
+func NmapSmb() ServiceScan <span class="cov8" title="1">{
+        moduleName := "nmap-smb"
+        return ServiceScan{
+                Name:             moduleName,
+                Description:      "Nmap SMB Scripts",
+                Tags:             []string{"default", "smb"},
+                Command:          "nmap",
+                Arguments:        []string{"-sV", "-p{{.Port}}", "-oN", "{{.OutputFile}}", "--script", "smb-enum-* and safe"},
+                ArgumentsInPlace: true,
+                TargetAppend:     true,
+                MatchPattern:     "^(netbios-ssn|microsoft-ds|ldap|smb)",
+                OutputFormat:     "results/{{.Target}}/scans/{{.Port}}-{{.Protocol}}/" + moduleName + ".txt",
+                TargetFormat:     "{{.Target}}",
+        }
+}</span>
+</pre>
+		
+		<pre class="file" id="file11" style="display: none">package plugins
+
+func Whatweb() ServiceScan <span class="cov8" title="1">{
+        moduleName := "whatweb"
+        return ServiceScan{
+                Name:         moduleName,
+                Description:  "Whatweb",
+                Tags:         []string{"default", "http"},
+                Command:      "whatweb",
+                Arguments:    []string{"--color=never", "--no-errors", "-a 3", "-v"},
+                TargetFormat: "{{.Scheme}}://{{.Target}}:{{.Port}}",
+                TargetAppend: true,
+                MatchPattern: "^http",
+                OutputFormat: "results/{{.Target}}/scans/{{.Port}}-{{.Protocol}}/" + moduleName + ".txt",
+                OutFile:      true,
+        }
+}</span>
+</pre>
+		
+		<pre class="file" id="file12" style="display: none">package plugins
+
+import (
+        "gorecon/config"
+        "gorecon/logger"
+)
+
+var (
+        Config config.Config
+        Logger logger.ILogger
+)
+
+func Init() <span class="cov0" title="0">{
+        if Config == (config.Config{}) </span><span class="cov0" title="0">{
+                Config, err := config.GetConfig()
+                if err != nil </span><span class="cov0" title="0">{
+                        panic(err)</span>
+                }
+                <span class="cov0" title="0">Logger = logger.Logger(&amp;Config)</span>
+        }
+}
+</pre>
+		
+		<pre class="file" id="file13" style="display: none">package plugins
+
+import (
+        "bufio"
+        "context"
+        "fmt"
+        "gorecon/config"
+        "io"
+        "os"
+        "os/exec"
+        "slices"
+        "strings"
+)
+
+type PortScan struct {
+        Name             string   // Name of the Portscan
+        Description      string   // Description of the Portscan
+        Type             string   // Type (e.g. TCP or UPD)
+        Tags             []string // ['default', 'default-portscan']
+        Arguments        []string // Command Arguments to add
+        Command          string   // Executeable Command
+        TargetAppend     bool     // Append Target String to the end of the Command
+        OutputFormat     string
+        ArgumentsInPlace bool
+}
+
+func (p PortScan) ReplaceInArguments(token, value string) []string <span class="cov0" title="0">{
+        for i, arg := range p.Arguments </span><span class="cov0" title="0">{
+                p.Arguments[i] = strings.Replace(arg, token, value, -1)
+        }</span>
+        <span class="cov0" title="0">return p.Arguments</span>
+}
+
+func (p PortScan) TokenizeOutput(target string) string <span class="cov0" title="0">{
+        curDir, _ := os.Getwd()
+        outputString := strings.Replace(p.OutputFormat, "{{.Target}}", target, -1)
+        outputString = curDir + "/" + outputString
+        return outputString
+}</span>
+
+func (p PortScan) TokenizeArguments(target string) []string <span class="cov0" title="0">{
+        if p.OutputFormat != "" </span><span class="cov0" title="0">{
+                outputString := p.TokenizeOutput(target)
+                p.ReplaceInArguments("{{.OutputFile}}", outputString)
+        }</span>
+
+        <span class="cov0" title="0">if p.ArgumentsInPlace </span><span class="cov0" title="0">{
+                p.Arguments = p.ReplaceInArguments("{{.PortRange}}", Config.PortRange)
+        }</span>
+
+        <span class="cov0" title="0">if p.TargetAppend </span><span class="cov0" title="0">{
+                p.Arguments = append(p.Arguments, target)
+        }</span> else<span class="cov0" title="0"> {
+                p.Arguments = append([]string{target}, p.Arguments...)
+        }</span>
+        <span class="cov0" title="0">return p.Arguments</span>
+}
+
+func (p PortScan) Run(target string) []Service <span class="cov0" title="0">{
+        Init()
+        if !slices.Contains(config.AllowedCommands, p.Command) </span><span class="cov0" title="0">{
+                panic(fmt.Sprintf("Command %s is not allowed", p.Command))</span>
+        }
+
+        <span class="cov0" title="0">Logger.Info(p.Name, target, "Starting"+p.Description)
+
+        services := make([]Service, 0)
+        reader, writer := io.Pipe()
+
+        cmdCtx, cmdDone := context.WithCancel(context.Background())
+
+        scannerStopped := make(chan struct{})
+        go func() </span><span class="cov0" title="0">{
+                defer close(scannerStopped)
+
+                scanner := bufio.NewScanner(reader)
+                for scanner.Scan() </span><span class="cov0" title="0">{
+                        line := scanner.Text()
+
+                        Logger.Debug(p.Name, target, line)
+
+                        service := extractService(target, p.Name, line)
+                        if service != (Service{}) </span><span class="cov0" title="0">{
+                                services = append(services, service)
+                        }</span>
+                }
+        }()
+
+        <span class="cov0" title="0">args := p.TokenizeArguments(target)
+
+        cmd := exec.CommandContext(cmdCtx, p.Command, args...)
+        cmd.Stdout = writer
+        cmd.Stderr = writer
+
+        _ = cmd.Start()
+        go func() </span><span class="cov0" title="0">{
+                _ = cmd.Wait()
+                cmdDone()
+                writer.Close()
+        }</span>()
+        <span class="cov0" title="0">&lt;-cmdCtx.Done()
+
+        &lt;-scannerStopped
+
+        return services</span>
+}
+</pre>
+		
+		<pre class="file" id="file14" style="display: none">package plugins
+
+import (
+        "regexp"
+        "strconv"
+        "strings"
+)
+
+type Service struct {
+        Target   string // Target IP Address or Hostname
+        Protocol string // TCP, UDP etc.
+        Port     int    // Port Number where the service was found
+        Name     string // Name of the service (e.g. http, ssh, ftp, etc.)
+        Secure   bool   // Is using secure transportation
+        Version  string // The version found (like nginx 1.2.3)
+        Scheme   string // The Scheme (http, https, ftp, etc.)
+}
+
+func extractService(target, moduleName, line string) Service <span class="cov8" title="1">{
+        re := regexp.MustCompile(`^(\d+)\/((tcp|udp))(.*)open(\s*)([\w\-\/]+)(\s*)(.*)$`)
+        matches := re.FindStringSubmatch(line)
+        if len(matches) &gt; 0 </span><span class="cov8" title="1">{
+                portString := matches[1]
+                protocol := matches[2]
+                serviceName := matches[6]
+                verion := matches[8]
+                secure := strings.Contains(serviceName, "ssl") || strings.Contains(serviceName, "tls") || strings.Contains(serviceName, "https")
+
+                if strings.HasPrefix(serviceName, "ssl/") || strings.HasPrefix(serviceName, "tls/") </span><span class="cov8" title="1">{
+                        serviceName = serviceName[4:]
+                }</span>
+
+                <span class="cov8" title="1">Logger.Info(moduleName, target, "Found open port: "+portString)
+
+                scheme := serviceName
+                if secure </span><span class="cov8" title="1">{
+                        switch serviceName </span>{
+                        case "http":<span class="cov8" title="1">
+                                scheme = "https"</span>
+                        case "ftp":<span class="cov0" title="0">
+                                scheme = "sftp"</span>
+                        }
+                }
+
+                <span class="cov8" title="1">port, _ := strconv.Atoi(portString)
+                return Service{
+                        Target:   target,
+                        Protocol: protocol,
+                        Port:     int(port),
+                        Name:     serviceName,
+                        Secure:   secure,
+                        Version:  verion,
+                        Scheme:   scheme,
+                }</span>
+        }
+
+        <span class="cov8" title="1">return Service{}</span>
+}
+</pre>
+		
+		<pre class="file" id="file15" style="display: none">package plugins
+
+import (
+        "bufio"
+        "context"
+        "fmt"
+        "gorecon/config"
+        "gorecon/logger"
+        "io"
+        "os"
+        "os/exec"
+        "path/filepath"
+        "regexp"
+        "slices"
+        "strings"
+)
+
+type ServiceScan struct {
+        Name             string   // Name of the ServiceScan
+        Description      string   // Description of the ServiceScan
+        Type             string   // Type (e.g. TCP or UPD)
+        Tags             []string // ['default', 'default-portscan']
+        Arguments        []string // Command Arguments to add
+        Command          string   // Executeable Command
+        TargetAppend     bool     // Append Target String to the end of the Command
+        TargetInplace    bool
+        TargetFormat     string
+        MatchPattern     string
+        OutputFormat     string
+        OutFile          bool // If the command doesn't offer a default output parameter, we have to write it ourself
+        ArgumentsInPlace bool
+}
+
+func (s ServiceScan) TokenizeOutput(service Service) string <span class="cov0" title="0">{
+        curDir, _ := os.Getwd()
+
+        outputString := strings.Replace(s.OutputFormat, "{{.Target}}", service.Target, -1)
+        outputString = strings.Replace(outputString, "{{.Port}}", fmt.Sprintf("%d", service.Port), -1)
+        outputString = strings.Replace(outputString, "{{.Protocol}}", service.Protocol, -1)
+
+        outputString = curDir + "/" + outputString
+        return outputString
+}</span>
+
+func (s ServiceScan) MatchCondition(service Service) bool <span class="cov0" title="0">{
+        condition, _ := regexp.MatchString(s.MatchPattern, service.Name)
+
+        return condition
+}</span>
+
+func (s ServiceScan) ReplaceInArguments(token, value string) []string <span class="cov0" title="0">{
+        for i, arg := range s.Arguments </span><span class="cov0" title="0">{
+                s.Arguments[i] = strings.Replace(arg, token, value, -1)
+        }</span>
+        <span class="cov0" title="0">return s.Arguments</span>
+}
+
+func (s ServiceScan) EnsurePath(service Service) bool <span class="cov0" title="0">{
+        filePath := s.TokenizeOutput(service)
+        // Remove filename from filepath
+        filePath = filepath.Dir(filePath)
+        if err := os.MkdirAll(filePath, os.ModePerm); err != nil </span><span class="cov0" title="0">{
+                panic(err)</span>
+        }
+        <span class="cov0" title="0">return true</span>
+}
+
+func (s ServiceScan) TokenizeArguments(service Service) []string <span class="cov0" title="0">{
+        targetString := strings.Replace(s.TargetFormat, "{{.Target}}", service.Target, -1)
+        targetString = strings.Replace(targetString, "{{.Port}}", fmt.Sprintf("%d", service.Port), -1)
+        targetString = strings.Replace(targetString, "{{.Scheme}}", service.Scheme, -1)
+
+        if s.OutputFormat != "" </span><span class="cov0" title="0">{
+                outputString := s.TokenizeOutput(service)
+                s.ReplaceInArguments("{{.OutputFile}}", outputString)
+        }</span>
+
+        <span class="cov0" title="0">if s.ArgumentsInPlace </span><span class="cov0" title="0">{
+                s.ReplaceInArguments("{{.Scheme}}", service.Scheme)
+                s.ReplaceInArguments("{{.Port}}", fmt.Sprintf("%d", service.Port))
+        }</span>
+
+        <span class="cov0" title="0">if s.TargetInplace </span><span class="cov0" title="0">{
+                s.ReplaceInArguments("{{.TargetPos}}", targetString)
+
+                return s.Arguments
+        }</span>
+
+        <span class="cov0" title="0">if s.TargetAppend </span><span class="cov0" title="0">{
+                s.Arguments = append(s.Arguments, targetString)
+        }</span> else<span class="cov0" title="0"> {
+                s.Arguments = append([]string{targetString}, s.Arguments...)
+        }</span>
+        <span class="cov0" title="0">return s.Arguments</span>
+}
+
+func (s ServiceScan) Run(service Service) bool <span class="cov0" title="0">{
+        Init()
+        Config, _ := config.GetConfig()
+        Logger = logger.Logger(&amp;Config)
+
+        if s.MatchCondition(service) </span><span class="cov0" title="0">{
+                if !s.EnsurePath(service) </span><span class="cov0" title="0">{
+                        return false
+                }</span>
+
+                <span class="cov0" title="0">if !slices.Contains(config.AllowedCommands, s.Command) </span><span class="cov0" title="0">{
+                        panic(fmt.Sprintf("Command %s is not allowed", s.Command))</span>
+                }
+
+                <span class="cov0" title="0">target := fmt.Sprintf("%s:%d", service.Target, service.Port)
+                Logger.Start(s.Name, target, "Starting "+s.Description+" at Port "+fmt.Sprintf("%d", service.Port))
+
+                reader, writer := io.Pipe()
+
+                cmdCtx, cmdDone := context.WithCancel(context.Background())
+
+                scannerStopped := make(chan struct{})
+                go func() </span><span class="cov0" title="0">{
+                        defer close(scannerStopped)
+
+                        if s.OutFile </span><span class="cov0" title="0">{
+                                filePath := s.TokenizeOutput(service)
+
+                                outfile, err := os.Create(filePath)
+                                if err != nil </span><span class="cov0" title="0">{
+                                        Logger.Error(s.Name, service.Target, err.Error())
+                                }</span>
+                                <span class="cov0" title="0">defer outfile.Close()
+
+                                fileWriter := bufio.NewWriter(outfile)
+                                fileWriter.ReadFrom(reader)
+                                fileWriter.Flush()</span>
+                        }
+
+                        <span class="cov0" title="0">scanner := bufio.NewScanner(reader)
+                        for scanner.Scan() </span><span class="cov0" title="0">{
+                                line := scanner.Text()
+                                Logger.Debug(s.Name, service.Target, line)
+                        }</span>
+                }()
+
+                <span class="cov0" title="0">args := s.TokenizeArguments(service)
+
+                cmd := exec.CommandContext(cmdCtx, s.Command, args...)
+
+                curdir, _ := os.Getwd()
+                cmd.Dir = curdir
+
+                cmd.Stdout = writer
+                cmd.Stderr = writer
+
+                if err := cmd.Start(); err != nil </span><span class="cov0" title="0">{
+                        Logger.Error(s.Name, service.Target, err.Error())
+                }</span>
+
+                <span class="cov0" title="0">go func() </span><span class="cov0" title="0">{
+                        defer cmdDone()
+                        _ = cmd.Wait()
+                        writer.Close()
+                }</span>()
+                <span class="cov0" title="0">&lt;-cmdCtx.Done()
+
+                &lt;-scannerStopped
+
+                Logger.Done(s.Name, service.Target, "Done")
+                return true</span>
+        }
+        <span class="cov0" title="0">return false</span>
+}
+</pre>
+		
+		</div>
+	</body>
+	<script>
+	(function() {
+		var files = document.getElementById('files');
+		var visible;
+		files.addEventListener('change', onChange, false);
+		function select(part) {
+			if (visible)
+				visible.style.display = 'none';
+			visible = document.getElementById(part);
+			if (!visible)
+				return;
+			files.value = part;
+			visible.style.display = 'block';
+			location.hash = part;
+		}
+		function onChange() {
+			select(files.value);
+			window.scrollTo(0, 0);
+		}
+		if (location.hash != "") {
+			select(location.hash.substr(1));
+		}
+		if (!visible) {
+			select("file0");
+		}
+	})();
+	</script>
+</html>
